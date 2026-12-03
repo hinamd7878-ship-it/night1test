@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#07090d">
+<title>NIGHTFLIX — Shorts</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050608;color:#fff;font-family:Inter,Segoe UI,Arial,sans-serif}
+button,a{font:inherit}
+a{color:inherit;text-decoration:none}
+#app{height:100dvh;width:100%;position:relative;background:#050608}
+
+/* TOP BAR */
+.topbar{position:absolute;z-index:20;top:0;left:0;right:0;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:linear-gradient(#000c,transparent)}
+.brand{font-size:19px;font-weight:950;letter-spacing:1px;padding:4px 8px;border-radius:8px}
+.brand span{color:#e50914}
+.tv-badge{display:none;font-size:10px;font-weight:800;letter-spacing:1.2px;color:#cbd5e1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);padding:5px 10px;border-radius:20px}
+
+/* FEED & CARDS */
+#feed{height:100%;width:100%;overflow:hidden;position:relative;touch-action:pan-y}
+.short{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#08090c;will-change:transform,opacity}
+.short.enter-down{animation:enterDown .34s cubic-bezier(.22,.75,.25,1) both}
+.short.enter-up{animation:enterUp .34s cubic-bezier(.22,.75,.25,1) both}
+@keyframes enterDown{from{transform:translateY(-12%);opacity:.65}to{transform:translateY(0);opacity:1}}
+@keyframes enterUp{from{transform:translateY(12%);opacity:.65}to{transform:translateY(0);opacity:1}}
+
+.short video,.poster-bg{position:absolute;width:100%;height:100%;object-fit:contain;background:#000}
+.poster-bg{object-fit:cover;filter:blur(28px) brightness(.25);transform:scale(1.15)}
+.short:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.45) 28%,transparent 55%,rgba(0,0,0,.45) 100%)}
+
+/* COMPACT TYPOGRAPHY */
+.meta{position:absolute;z-index:3;left:18px;right:165px;bottom:max(28px,env(safe-area-inset-bottom));text-shadow:0 2px 10px #000}
+.tag{display:inline-block;background:#e50914;border-radius:4px;padding:4px 7px;font-size:9px;font-weight:800;letter-spacing:1px;margin-bottom:8px}
+.meta h2{font-size:clamp(17px,4vw,22px);margin:0 0 5px;font-weight:800;line-height:1.2}
+.meta p{font-size:11.5px;line-height:1.4;color:#cfd6e0;margin:0;max-width:440px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ACTION SIDEBAR */
+.side{position:absolute;z-index:10;right:14px;bottom:max(28px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.side-actions{display:flex;gap:8px;align-items:center}
+
+/* Mute button: hidden on mobile (mobile uses video tap like before), shown on TV/Desktop */
+.icon-circle{display:none;width:42px;height:42px;border-radius:50%;border:1px solid #ffffff45;background:#10131bd9;color:#fff;font-size:16px;place-items:center;backdrop-filter:blur(8px);cursor:pointer;transition:transform .15s,background .15s}
+.icon-circle:hover,.icon-circle:focus{transform:scale(1.08);background:#1e2433}
+
+.detail-btn{width:auto!important;min-width:132px;height:40px!important;padding:0 14px!important;border-radius:24px!important;background:#e50914!important;color:#fff!important;border:0!important;font-size:11px!important;font-weight:800;letter-spacing:.4px!important;white-space:nowrap;cursor:pointer;transition:transform .15s,background .15s}
+.detail-btn:hover,.detail-btn:focus{transform:scale(1.04);background:#ff1e2b!important}
+.side small{display:block;font-size:9.5px;color:#d0d7e2;text-align:right;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.detail-btn:focus,.detail-btn:focus-visible,.icon-circle:focus,.icon-circle:focus-visible,.audio-prompt:focus,.audio-prompt:focus-visible,.brand:focus-visible{outline:3px solid #fff!important;outline-offset:3px;box-shadow:0 0 0 6px rgba(229,9,20,.7),0 0 22px #e50914!important}
+
+/* FIXED CENTERED PLAY / PAUSE / SOUND OVERLAY BADGES (NO OVERFLOW) */
+.sound-tip,.play-tip{
+  position:absolute;
+  z-index:14;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  width:68px;
+  height:68px;
+  border-radius:50%;
+  background:rgba(10,12,18,.82);
+  border:1px solid rgba(255,255,255,.25);
+  backdrop-filter:blur(8px);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:24px;
+  line-height:1;
+  color:#fff;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .18s ease, transform .18s ease;
+}
+.sound-tip.show,.play-tip.show{
+  opacity:1;
+  transform:translate(-50%,-50%) scale(1.04);
+}
+
+.audio-prompt{position:absolute;z-index:15;left:50%;top:42%;transform:translate(-50%,-50%);border:1px solid #ffffff66;background:#10131bf2;color:white;border-radius:30px;padding:10px 16px;font-size:11px;font-weight:800;letter-spacing:.5px;box-shadow:0 8px 30px #0009;cursor:pointer}
+.audio-prompt[hidden]{display:none}
+
+.empty{height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px}
+.empty h2{font-size:21px;margin:0 0 8px}
+.empty p{color:#aab0bb;font-size:13px;line-height:1.5}
+.empty a{display:inline-block;margin-top:16px;background:#e50914;padding:10px 16px;border-radius:8px;font-size:12px;font-weight:800}
+
+.progress{position:absolute;z-index:8;bottom:0;left:0;height:3px;background:#e50914;width:0;transition:width .15s linear}
+
+/* TV / SMART TV APP UI MODE (10-FOOT CINEMA INTERFACE) */
+.tv-controls-bar{display:none}
+@media(min-width:768px){
+  .icon-circle{display:grid}
+  .tv-badge{display:inline-block}
+  .topbar{height:76px;padding:0 44px;background:linear-gradient(180deg,rgba(0,0,0,.85),transparent)}
+  .brand{font-size:24px}
+
+  .short{background:#050608}
+  .poster-bg{filter:blur(45px) brightness(.35) saturate(1.3);transform:scale(1.25)}
+  .short video{
+    height:86vh;
+    width:auto;
+    max-width:48.5vh;
+    aspect-ratio:9/16;
+    border-radius:20px;
+    border:1px solid rgba(255,255,255,.16);
+    box-shadow:0 28px 80px rgba(0,0,0,.9), 0 0 50px rgba(229,9,20,.15);
+  }
+  .short:after{
+    background:
+      radial-gradient(circle at 50% 50%, transparent 32%, rgba(5,6,8,.85) 85%),
+      linear-gradient(0deg, rgba(5,6,8,.96) 0%, transparent 32%);
+  }
+
+  /* Left TV Info Panel */
+  .meta{
+    left:48px;
+    right:auto;
+    bottom:52px;
+    max-width:340px;
+    background:rgba(12,15,22,.72);
+    backdrop-filter:blur(16px);
+    border:1px solid rgba(255,255,255,.1);
+    padding:18px 20px;
+    border-radius:16px;
+  }
+  .meta h2{font-size:20px}
+  .meta p{font-size:12px;-webkit-line-clamp:3}
+
+  /* Right TV App Remote Action Dock */
+  .side{
+    right:48px;
+    bottom:52px;
+    align-items:flex-end;
+    gap:12px;
+  }
+  .side-actions{
+    background:rgba(12,15,22,.78);
+    backdrop-filter:blur(16px);
+    border:1px solid rgba(255,255,255,.12);
+    padding:10px 12px;
+    border-radius:32px;
+  }
+  .detail-btn{height:42px!important;font-size:11.5px!important;padding:0 18px!important}
+  .side small{font-size:11px;max-width:220px;padding-right:6px}
+
+  /* Bottom TV Remote Guide Bar */
+  .tv-controls-bar{
+    display:flex;
+    align-items:center;
+    gap:18px;
+    position:absolute;
+    z-index:15;
+    bottom:16px;
+    left:50%;
+    transform:translateX(-50%);
+    background:rgba(10,12,18,.82);
+    backdrop-filter:blur(12px);
+    border:1px solid rgba(255,255,255,.1);
+    padding:6px 16px;
+    border-radius:20px;
+    font-size:11px;
+    color:#9ca3af;
+    pointer-events:none;
+  }
+  .tv-controls-bar span b{color:#fff;font-weight:800}
+}
+</style></head><body><div id="app">
+<header class="topbar">
+  <a class="brand" href="index.html">NIGHT<span>FLIX</span></a>
+  <span class="tv-badge">TV SHORTS</span>
+</header>
+<main id="feed" aria-label="Movie shorts feed"><div class="empty"><div><h2>Loading Shorts…</h2><p>Please wait</p></div></div></main>
+<div class="tv-controls-bar" aria-hidden="true">
+  <span><b>▲▼</b> Next/Prev</span>
+  <span><b>OK</b> Watch Movie</span>
+  <span><b>►</b> Open Movie</span>
+  <span><b>MUTE</b> Sound</span>
+  <span><b>BACK</b> Exit</span>
+</div>
+<div class="progress" id="progress"></div>
+</div>
+<script>
+'use strict';
+const feed=document.getElementById('feed'),progress=document.getElementById('progress');
+let shorts=[],movies=[],current=0,muted=true,startX=0,startY=0,startTime=0,audioNeedsGesture=false,transitionBusy=false,suppressTap=false;
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function movieFor(id){return movies.find(m=>String(m.id)===String(id));}
+function movieUrl(item){return item&&item.movieId!==undefined&&item.movieId!==null?`movie.html?id=${encodeURIComponent(item.movieId)}`:"index.html";}
+
+function openCurrentMovie(){
+  if(shorts[current]){
+    location.href = movieUrl(shorts[current]);
+  }
+}
+
+function render(direction="down"){
+ if(!shorts.length){
+   feed.innerHTML='<div class="empty"><div><h2>No Shorts Yet</h2><p>Add licensed short-video URLs in <b>shorts.json</b> to start the feed.</p><a href="index.html">Back to NIGHTFLIX</a></div></div>';
+   return;
+ }
+ const item=shorts[current],movie=movieFor(item.movieId)||{},poster=item.poster||movie.poster||'';
+ feed.innerHTML=`
+  <section class="short ${direction==='up'?'enter-up':'enter-down'}" id="activeShort">
+    ${poster?`<img class="poster-bg" src="${esc(poster)}" alt="">`:''}
+    <video id="shortVideo" src="${esc(item.video)}" playsinline webkit-playsinline autoplay loop preload="auto" ${poster?`poster="${esc(poster)}"`:''}></video>
+    <div class="meta">
+      <span class="tag">SHORTS</span>
+      <h2>${esc(item.title||movie.title||'Movie Short')}</h2>
+      <p>${esc(item.caption||movie.description||'Discover this title on NIGHTFLIX.')}</p>
+    </div>
+    <div class="side">
+      <div class="side-actions">
+        <button type="button" class="icon-circle" id="muteBtn" aria-label="Toggle Mute" title="Mute / Unmute">${muted ? '🔇' : '🔊'}</button>
+        <button type="button" class="detail-btn" id="openMovie" aria-label="Watch full movie">WATCH MOVIE ↗</button>
+      </div>
+      <small>${esc(movie.title||item.movieTitle||'Linked movie')}</small>
+    </div>
+    <div class="sound-tip" id="soundTip">${muted?'':'🔊'}</div>
+    <div class="play-tip" id="playTip">▶</div>
+    <button type="button" class="audio-prompt" id="audioPrompt" ${audioNeedsGesture?'':'hidden'}>TAP FOR SOUND</button>
+  </section>`;
+
+ const video=document.getElementById('shortVideo');
+ video.muted=muted;
+ video.play().then(()=>{
+   audioNeedsGesture=false;
+   syncSoundUI();
+ }).catch(()=>{
+   muted=true;
+   audioNeedsGesture=true;
+   video.muted=true;
+   video.play().catch(()=>{});
+   const prompt=document.getElementById('audioPrompt');
+   if(prompt)prompt.hidden=false;
+   syncSoundUI();
+ });
+
+ video.addEventListener('click',()=>{
+   if(suppressTap){suppressTap=false;return;}
+   togglePlayback();
+ });
+
+ const audioPrompt = document.getElementById('audioPrompt');
+ const muteBtn = document.getElementById('muteBtn');
+ const openMovieBtn = document.getElementById('openMovie');
+
+ if(audioPrompt) audioPrompt.onclick=(e)=>{e.stopPropagation();enableSound();};
+ if(muteBtn) muteBtn.onclick=(e)=>{e.stopPropagation();toggleSound();};
+ if(openMovieBtn) openMovieBtn.onclick=(e)=>{e.stopPropagation();openCurrentMovie();};
+
+ if(openMovieBtn && window.innerWidth >= 768){
+   setTimeout(() => {
+     openMovieBtn.focus({ preventScroll: true });
+   }, 50);
+ }
+
+ video.addEventListener('timeupdate',()=>{
+   if(video.duration)progress.style.width=(video.currentTime/video.duration*100)+'%';
+ });
+ video.addEventListener('ended',next);
+ progress.style.width='0%';
+}
+
+function next(){
+  if(!shorts.length||transitionBusy)return;
+  transitionBusy=true;
+  current=(current+1)%shorts.length;
+  render('down');
+  setTimeout(()=>transitionBusy=false,360);
+}
+
+function previous(){
+  if(!shorts.length||transitionBusy)return;
+  transitionBusy=true;
+  current=(current-1+shorts.length)%shorts.length;
+  render('up');
+  setTimeout(()=>transitionBusy=false,360);
+}
+
+function syncSoundUI(){
+  const muteBtn = document.getElementById('muteBtn');
+  if(muteBtn){
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+    muteBtn.setAttribute('aria-label', muted ? 'Unmute video' : 'Mute video');
+  }
+}
+
+function showTip(el,text){
+  if(!el)return;
+  el.textContent=text;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(()=>el.classList.remove('show'),550);
+}
+
+function enableSound(){
+  const v=document.getElementById('shortVideo');
+  if(!v)return;
+  muted=false;
+  v.muted=false;
+  v.volume=1;
+  audioNeedsGesture=false;
+  const prompt=document.getElementById('audioPrompt');
+  if(prompt)prompt.hidden=true;
+  v.play().catch(()=>{
+    muted=true;
+    v.muted=true;
+    audioNeedsGesture=true;
+    if(prompt)prompt.hidden=false;
+  });
+  syncSoundUI();
+  showTip(document.getElementById('soundTip'),'🔊');
+}
+
+function disableSound(){
+  const v=document.getElementById('shortVideo');
+  if(!v)return;
+  muted=true;
+  v.muted=true;
+  syncSoundUI();
+  showTip(document.getElementById('soundTip'),'🔇');
+}
+
+function toggleSound(){
+  if(muted){
+    enableSound();
+  }else{
+    disableSound();
+  }
+}
+
+/* Mobile tap behavior restored: first tap unmutes if muted, subsequent taps play/pause */
+function togglePlayback(){
+  const v=document.getElementById('shortVideo');
+  if(!v)return;
+  if(audioNeedsGesture || muted){
+    enableSound();
+    return;
+  }
+  if(v.paused){
+    v.play().catch(()=>{});
+    showTip(document.getElementById('playTip'),'▶');
+  }else{
+    v.pause();
+    showTip(document.getElementById('playTip'),'⏸');
+  }
+}
+
+/* Touch swipe gestures (Mobile) */
+feed.addEventListener('touchstart',e=>{
+  const t=e.changedTouches[0];
+  startX=t.clientX;
+  startY=t.clientY;
+  startTime=Date.now();
+},{passive:true});
+
+feed.addEventListener('touchend',e=>{
+  const t=e.changedTouches[0],dx=t.clientX-startX,dy=t.clientY-startY;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<45)return;
+  suppressTap=true;
+  setTimeout(()=>{suppressTap=false;}, 100);
+  if(Math.abs(dx)>Math.abs(dy)){
+    if(dx>0) openCurrentMovie();
+    else if(dx<0) previous();
+  }else{
+    if(dy<0) next();
+    else previous();
+  }
+},{passive:true});
+
+/* Mouse wheel support */
+let wheelLock=false;
+feed.addEventListener('wheel',e=>{
+  if(wheelLock||Math.abs(e.deltaY)<18)return;
+  wheelLock=true;
+  e.deltaY>0?next():previous();
+  setTimeout(()=>wheelLock=false,420);
+},{passive:true});
+
+/* TV Remote + Keyboard Navigation */
+document.addEventListener('keydown', e => {
+  const key = e.key;
+  const code = e.keyCode || e.which;
+  const active = document.activeElement;
+
+  if (
+    key === 'AudioVolumeMute' ||
+    key === 'VolumeMute' ||
+    key === 'Mute' ||
+    key.toLowerCase() === 'm' ||
+    code === 173 ||
+    code === 181 ||
+    code === 449 ||
+    code === 164
+  ) {
+    e.preventDefault();
+    toggleSound();
+    return;
+  }
+
+  if (key === 'AudioVolumeUp' || key === 'VolumeUp' || code === 175 || code === 447 || code === 24) {
+    if (muted) enableSound();
+    return;
+  }
+
+  if (key === 'MediaPlayPause' || key === 'MediaPlay' || key === 'MediaPause' || code === 179 || code === 415 || code === 19 || code === 85) {
+    e.preventDefault();
+    const v=document.getElementById('shortVideo');
+    if(v){
+      if(v.paused){v.play().catch(()=>{});showTip(document.getElementById('playTip'),'▶');}
+      else{v.pause();showTip(document.getElementById('playTip'),'⏸');}
+    }
+    return;
+  }
+
+  if (key === 'ArrowDown' || code === 40) {
+    e.preventDefault();
+    next();
+    return;
+  }
+  if (key === 'ArrowUp' || code === 38) {
+    e.preventDefault();
+    previous();
+    return;
+  }
+  if (key === 'ArrowRight' || code === 39) {
+    e.preventDefault();
+    openCurrentMovie();
+    return;
+  }
+  if (key === 'ArrowLeft' || code === 37) {
+    e.preventDefault();
+    const muteBtn = document.getElementById('muteBtn');
+    const openBtn = document.getElementById('openMovie');
+    if (active === openBtn && muteBtn) {
+      muteBtn.focus({ preventScroll: true });
+    } else if (openBtn) {
+      openBtn.focus({ preventScroll: true });
+    }
+    return;
+  }
+
+  if (key === 'Enter' || key === 'OK' || key === 'Select' || code === 13 || code === 23 || code === 66) {
+    e.preventDefault();
+    if (active && (active.id === 'muteBtn' || active.id === 'audioPrompt' || active.id === 'openMovie' || active.classList.contains('brand'))) {
+      active.click();
+    } else {
+      openCurrentMovie();
+    }
+    return;
+  }
+
+  if (key === ' ' || code === 32) {
+    e.preventDefault();
+    togglePlayback();
+    return;
+  }
+
+  if (key === 'Escape' || key === 'Backspace' || key === 'BrowserBack' || code === 461 || code === 10009) {
+    e.preventDefault();
+    location.href = 'index.html';
+  }
+}, true);
+
+(async()=>{
+  try{
+    const [s,m]=await Promise.all([
+      fetch('shorts.json').then(r=>{if(!r.ok)throw Error('shorts.json missing');return r.json()}),
+      fetch('https://nightflix-admin-api.gith3620.workers.dev/api/public/catalog').then(r=>{if(!r.ok)throw Error('catalogue missing');return r.json()}).then(x=>x.movies)
+    ]);
+    movies=Array.isArray(m)?m:[];
+    shorts=Array.isArray(s)?s.filter(x=>x&&x.video&&x.movieId!==undefined&&movies.some(m=>String(m.id)===String(x.movieId))):[];
+    if(!shorts.length){render();return;}
+    for(let i=shorts.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [shorts[i],shorts[j]]=[shorts[j],shorts[i]];
+    }
+    const requested=new URLSearchParams(location.search).get('i');
+    if(requested!==null)current=Math.max(0,Math.min(shorts.length-1,Number(requested)||0));
+    render();
+  }catch(err){
+    feed.innerHTML=`<div class="empty"><div><h2>Shorts could not load</h2><p>${esc(err.message)}<br>Keep shorts.json in the same folder as this page.</p><a href="index.html">Back to NIGHTFLIX</a></div></div>`;
+  }
+})();
+</script></body></html>

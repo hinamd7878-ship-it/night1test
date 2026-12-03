@@ -1,0 +1,11 @@
+NIGHTFLIX 8-HOUR PLAYBACK DEPLOYMENT
+
+1) IMPORTANT: The GitHub repository configured in the Worker (GITHUB_OWNER/GITHUB_REPO) MUST be PRIVATE. Worker reads movies.json using GITHUB_TOKEN; never expose that token.
+2) Keep movies.json and shorts.json in that private GitHub repository. Do NOT deploy movies.json as a public static file. The included Netlify _redirects blocks /movies.json, but also configure the Netlify publish output so this file is not published if possible.
+3) Deploy NIGHTFLIX_Worker_8Hour_Playback.js as the existing Worker code, preserving all current Worker bindings and Durable Object bindings. Do not remove Telegram, GitHub, or admin secrets. AUTH_SECRET must be a strong random secret.
+4) Deploy the updated site files (index.html, movie.html, player.html, live.html, shorts.html and _redirects) to the existing site. The API base is the existing nightflix-admin-api.gith3620.workers.dev endpoint.
+5) Test /api/public/catalog, then open a movie and press Watch. The player should request /api/playback and use /playback?ticket=... .
+6) Test MP4 and HLS. HLS playlists are rewritten so segments and key URIs also use signed tickets with the same 8-hour expiry. Range requests are forwarded for seeking.
+7) This protects URLs from casual exposure; a user can still copy/share the temporary signed URL until it expires, and video capture cannot be fully prevented.
+
+ROLLBACK: restore the original site files and Worker source. Keep a backup of the previous Worker before deploying.
